@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simulatore Autododge 2D - Mobile & Tablet Edition</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      margin: 0;
+      padding: 6px;
+      background-color: #121212;
+      color: #ffffff;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100dvh;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+    #appContainer {
+      width: 100%;
+      max-width: 820px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    #waveBanner {
+      width: 100%;
+      background: linear-gradient(90deg, #1b1b1b, #262626, #1b1b1b);
+      border: 2px solid #444;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      padding: 6px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: clamp(11px, 2.8vw, 15px);
+      transition: background 0.3s, border-color 0.3s;
+      flex-shrink: 0;
+    }
+    #waveBanner.alert {
+      background: linear-gradient(90deg, #4a1515, #7f1d1d, #4a1515);
+      border-color: #ff5252;
+    }
+    #waveTitle {
+      font-weight: bold;
+      color: #ffab00;
+      letter-spacing: 0.3px;
+    }
+    #statsBar {
+      width: 100%;
+      background-color: #181818;
+      border-left: 2px solid #444;
+      border-right: 2px solid #444;
+      padding: 5px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: clamp(12px, 3vw, 14px);
+      flex-shrink: 0;
+    }
+    .hp-box {
+      background-color: #262626;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #444;
+    }
+    #canvasWrapper {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background-color: #1e1e1e;
+      border: 2px solid #444;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    #restartOverlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      z-index: 10;
+    }
+    #restartOverlay h2 {
+      margin: 0;
+      color: #ff5252;
+      font-size: clamp(26px, 6vw, 40px);
+    }
+    #restartOverlay p {
+      margin: 0;
+      font-size: clamp(15px, 3.8vw, 20px);
+    }
+    #restartBtn {
+      background: #00e676;
+      color: #000;
+      border: none;
+      padding: 12px 28px;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(0, 230, 118, 0.5);
+    }
+    #restartBtn:active {
+      transform: scale(0.96);
+    }
+    #controlsPanel {
+      width: 100%;
+      background-color: #181818;
+      border: 2px solid #444;
+      border-top: none;
+      border-radius: 0 0 8px 8px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-toggle {
+      background-color: #2c2c2c;
+      color: #ddd;
+      border: 1px solid #555;
+      border-radius: 6px;
+      padding: 9px 4px;
+      font-size: clamp(11px, 2.8vw, 13px);
+      font-weight: bold;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.08s, background-color 0.2s;
+    }
+    .btn-toggle:active {
+      transform: scale(0.94);
+    }
+    .on { background-color: #00c853; color: #000; border-color: #00e676; box-shadow: 0 0 8px rgba(0,200,83,0.6); }
+    .mode-alt { background-color: #ffab00; color: #000; border-color: #ffd740; box-shadow: 0 0 8px rgba(255,171,0,0.6); }
+    .cheat-on { background-color: #00e5ff; color: #000; border-color: #84ffff; box-shadow: 0 0 8px rgba(0,229,255,0.6); }
+    .gravity-on { background-color: #d500f9; color: #fff; border-color: #ea80fc; box-shadow: 0 0 10px rgba(213,0,249,0.7); }
+  </style>
+</head>
+<body>
+
+<div id="appContainer">
+  <div id="waveBanner">
+    <div id="waveTitle">ONDATA 1: INIZIATA</div>
+    <div>Punti: <strong id="score" style="color:#00e676;">0</strong> | Rec: <strong id="best">0</strong></div>
+  </div>
+
+  <div id="statsBar">
+    <div>Tempo: <strong id="timerText">00:00</strong></div>
+    <div style="font-size: 11px; color: #999;">Trascina per muovere</div>
+    <div class="hp-box">Vita: <strong id="hpText" style="color:#00e676;">10.0</strong> / 10</div>
+  </div>
+
+  <div id="canvasWrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div id="restartOverlay">
+      <h2>VITA ESAURITA!</h2>
+      <p>Punteggio finale: <strong id="finalScore">0</strong> punti</p>
+      <button id="restartBtn">TOCCA PER RIPROVARE</button>
+    </div>
+  </div>
+
+  <div id="controlsPanel">
+    <button id="btnManual" class="btn-toggle on">MANUALE</button>
+    <button id="btn360" class="btn-toggle">AI 360°</button>
+    <button id="btnHoriz" class="btn-toggle">AI ORIZZ</button>
+    <button id="btnVert" class="btn-toggle">AI VERT</button>
+    <button id="btnRays" class="btn-toggle">RAGGI: 64</button>
+    <button id="btnDebug" class="btn-toggle">DEBUG: OFF</button>
+    <button id="btnHitbox" class="btn-toggle">HITBOX: 24px</button>
+    <button id="btnGravity" class="btn-toggle">BUCO NERO</button>
+    <button id="btnSpeed" class="btn-toggle">SPEED 2X</button>
+  </div>
+</div>
+
+<script>
+  const canvasWrapper = document.getElementById('canvasWrapper');
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const timerTextEl = document.getElementById('timerText');
+  const hpTextEl = document.getElementById('hpText');
+  const waveBannerEl = document.getElementById('waveBanner');
+  const waveTitleEl = document.getElementById('waveTitle');
+  const restartOverlay = document.getElementById('restartOverlay');
+  const finalScoreEl = document.getElementById('finalScore');
+  const restartBtn = document.getElementById('restartBtn');
+
+  const btnManual = document.getElementById('btnManual');
+  const btn360 = document.getElementById('btn360');
+  const btnHoriz = document.getElementById('btnHoriz');
+  const btnVert = document.getElementById('btnVert');
+  const btnRays = document.getElementById('btnRays');
+  const btnDebug = document.getElementById('btnDebug');
+  const btnHitbox = document.getElementById('btnHitbox');
+  const btnGravity = document.getElementById('btnGravity');
+  const btnSpeed = document.getElementById('btnSpeed');
+
+  const MAX_HP = 10;
+  const HEAL_PER_SECOND = 1.0;
+
+  const player = {
+    x: 200,
+    y: 200,
+    size: 24,
+    speed: 4.5,
+    hp: MAX_HP,
+    color: '#00b0ff'
+  };
+
+  // Adatta la risoluzione interna del canvas alle dimensioni reali 1:1 (niente deformazioni)
+  function resizeCanvas() {
+    const rect = canvasWrapper.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const prevW = canvas.width || rect.width;
+    const prevH = canvas.height || rect.height;
+
+    canvas.width = Math.round(rect.width);
+    canvas.height = Math.round(rect.height);
+
+    // Mantieni il giocatore proporzionato all'interno della nuova area
+    if (prevW > 0 && prevH > 0) {
+      player.x = Math.max(player.size / 2, Math.min(canvas.width - player.size / 2, (player.x / prevW) * canvas.width));
+      player.y = Math.max(player.size / 2, Math.min(canvas.height - player.size / 2, (player.y / prevH) * canvas.height));
+    }
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  player.x = canvas.width / 2;
+  player.y = canvas.height / 2;
+
+  let aiMode = 'OFF';
+  let ultraRays = false;
+  let debugMode = false;
+  let miniHitbox = false;
+  let blackHoleActive = false;
+  let overclockSpeed = false;
+  let debugRays = [];
+  let trail = [];
+
+  let bullets = [];
+  let keys = {};
+  let score = 0;
+  let bestScore = 0;
+  let gameOver = false;
+  let spawnTimer = 0;
+  let startTime = Date.now();
+  let lastFrameTime = Date.now();
+  let jumpCooldown = 0;
+  let invulnerableTimer = 0;
+  let isHealing = false;
+  let currentWave = 1;
+  let bannerAlertTimer = 0;
+
+  // Joystick Touch Dinamico 1:1
+  let touchJoystick = {
+    active: false,
+    id: null,
+    originX: 0,
+    originY: 0,
+    currX: 0,
+    currY: 0
+  };
+
+  function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: clientX - rect.left,
+      y: clientY - rect.top
+    };
+  }
+
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (gameOver) return;
+    const t = e.changedTouches[0];
+    const pos = getCanvasCoords(t.clientX, t.clientY);
+    touchJoystick.active = true;
+    touchJoystick.id = t.identifier;
+    touchJoystick.originX = pos.x;
+    touchJoystick.originY = pos.y;
+    touchJoystick.currX = pos.x;
+    touchJoystick.currY = pos.y;
+
+    if (aiMode !== 'OFF') {
+      aiMode = 'OFF';
+      updateUI();
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (!touchJoystick.active) return;
+    for (let t of e.changedTouches) {
+      if (t.identifier === touchJoystick.id) {
+        const pos = getCanvasCoords(t.clientX, t.clientY);
+        touchJoystick.currX = pos.x;
+        touchJoystick.currY = pos.y;
+      }
+    }
+  }, { passive: false });
+
+  function endTouch(e) {
+    for (let t of e.changedTouches) {
+      if (t.identifier === touchJoystick.id) {
+        touchJoystick.active = false;
+        touchJoystick.id = null;
+      }
+    }
+  }
+  canvas.addEventListener('touchend', endTouch);
+  canvas.addEventListener('touchcancel', endTouch);
+
+  function toggleAiMode(mode) {
+aiMode = (aiMode === mode) ? 'OFF' : mode;
+updateUI();
+}
+btnManual.addEventListener('click', () => { aiMode = 'OFF'; updateUI(); });
+btn360.addEventListener('click', () => toggleAiMode('360'));
+btnHoriz.addEventListener('click', () => toggleAiMode('HORIZONTAL'));
+btnVert.addEventListener('click', () => toggleAiMode('VERTICAL'));
+btnRays.addEventListener('click', () => {
+ultraRays = !ultraRays;
+updateUI();
+});
+btnDebug.addEventListener('click', () => {
+debugMode = !debugMode;
+updateUI();
+});
+btnHitbox.addEventListener('click', () => {
+miniHitbox = !miniHitbox;
+player.size = miniHitbox ? 8 : 24;
+updateUI();
+});
+function toggleBlackHole() {
+blackHoleActive = !blackHoleActive;
+if (!blackHoleActive) {
+for (let b of bullets) {
+if (b.orbiting) {
+b.orbiting = false;
+const releaseAngle = Math.atan2(b.y - player.y, b.x - player.x);
+b.vx = Math.cos(releaseAngle) * 14;
+b.vy = Math.sin(releaseAngle) * 14;
+b.color = '#d500f9';
+b.harmless = true;
+}
+}
+}
+updateUI();
+}
+btnGravity.addEventListener('click', toggleBlackHole);
+function toggleSpeed() {
+overclockSpeed = !overclockSpeed;
+player.speed = overclockSpeed ? 9.0 : 4.5;
+if (!overclockSpeed) trail = [];
+updateUI();
+}
+btnSpeed.addEventListener('click', toggleSpeed);
+restartBtn.addEventListener('click', resetGame);
+window.addEventListener('keydown', (e) => {
+const key = e.key.toLowerCase();
+keys[key] = true;
+if (e.code === 'Space') { e.preventDefault(); toggleAiMode('360'); }
+else if (key === '1') toggleAiMode('HORIZONTAL');
+else if (key === '2') toggleAiMode('VERTICAL');
+else if (key === '7') { ultraRays = !ultraRays; updateUI(); }
+else if (key === '8') { debugMode = !debugMode; updateUI(); }
+else if (key === '9') { miniHitbox = !miniHitbox; player.size = miniHitbox ? 8 : 24; updateUI(); }
+else if (key === 'g') toggleBlackHole();
+else if (key === 'v') toggleSpeed();
+else if (key === 'r' && gameOver) resetGame();
+});
+window.addEventListener('keyup', (e) => {
+keys[e.key.toLowerCase()] = false;
+});
+function updateUI() {
+btnManual.className = aiMode === 'OFF' ? 'btn-toggle on' : 'btn-toggle';
+btn360.className = aiMode === '360' ? 'btn-toggle on' : 'btn-toggle';
+btnHoriz.className = aiMode === 'HORIZONTAL' ? 'btn-toggle mode-alt' : 'btn-toggle';
+btnVert.className = aiMode === 'VERTICAL' ? 'btn-toggle mode-alt' : 'btn-toggle';
+btnRays.textContent = ultraRays ? 'RAGGI: 360°' : 'RAGGI: 64';
+btnRays.className = ultraRays ? 'btn-toggle cheat-on' : 'btn-toggle';
+btnDebug.textContent = debugMode ? 'DEBUG: ON' : 'DEBUG: OFF';
+btnDebug.className = debugMode ? 'btn-toggle cheat-on' : 'btn-toggle';
+btnHitbox.textContent = miniHitbox ? 'HITBOX: 8px' : 'HITBOX: 24px';
+btnHitbox.className = miniHitbox ? 'btn-toggle cheat-on' : 'btn-toggle';
+btnGravity.textContent = blackHoleActive ? 'BUCO NERO: ON' : 'BUCO NERO';
+btnGravity.className = blackHoleActive ? 'btn-toggle gravity-on' : 'btn-toggle';
+btnSpeed.textContent = overclockSpeed ? 'SPEED 2X: ON' : 'SPEED 2X';
+btnSpeed.className = overclockSpeed ? 'btn-toggle cheat-on' : 'btn-toggle';
+}
+function updateHpUI() {
+hpTextEl.textContent = player.hp.toFixed(1);
+if (player.hp > 6) hpTextEl.style.color = '#00e676';
+else if (player.hp > 3) hpTextEl.style.color = '#ffea00';
+else hpTextEl.style.color = '#ff5252';
+}
+function triggerWaveBanner(waveNum, text) {
+currentWave = waveNum;
+waveTitleEl.textContent = text;
+bannerAlertTimer = 180;
+waveBannerEl.classList.add('alert');
+}
+function resetGame() {
+resizeCanvas();
+player.x = canvas.width / 2;
+player.y = canvas.height / 2;
+player.hp = MAX_HP;
+player.color = '#00b0ff';
+bullets = [];
+debugRays = [];
+trail = [];
+score = 0;
+scoreEl.textContent = '0';
+gameOver = false;
+restartOverlay.style.display = 'none';
+spawnTimer = 0;
+jumpCooldown = 0;
+invulnerableTimer = 0;
+touchJoystick.active = false;
+startTime = Date.now();
+lastFrameTime = Date.now();
+updateHpUI();
+triggerWaveBanner(1, 'ONDATA 1: INIZIATA');
+}
+function spawnBullet(speedMultiplier = 1, elapsedSeconds = 0) {
+const centerX = canvas.width / 2;
+const centerY = canvas.height / 2;
+const isSniper = elapsedSeconds >= 30 && Math.random() < 0.25;
+const size = isSniper ? 11 : (14 + Math.random() * 10);
+const spawnRadius = Math.hypot(centerX, centerY) + size;
+const randomAngle = Math.random() * Math.PI * 2;
+const x = centerX + Math.cos(randomAngle) * spawnRadius;
+const y = centerY + Math.sin(randomAngle) * spawnRadius;
+const angleToPlayer = Math.atan2(player.y - y, player.x - x);
+const spread = isSniper ? (Math.random() - 0.5) * 0.15 : (Math.random() - 0.5) * 0.5;
+const finalAngle = angleToPlayer + spread;
+const baseSpeed = (isSniper ? 4.2 : 2.8) + Math.random() * 2.2 + (elapsedSeconds * 0.012);
+const speed = baseSpeed * speedMultiplier;
+bullets.push({
+x: x,
+y: y,
+size: size,
+vx: Math.cos(finalAngle) * speed,
+vy: Math.sin(finalAngle) * speed,
+color: isSniper ? '#ff9100' : '#ff5252',
+orbiting: false,
+orbitAngle: 0,
+orbitRadius: 0,
+harmless: false
+});
+}
+function computeAutoDodge() {
+const lookaheadFrames = 28;
+let bestAngle = null;
+let bestScore = -Infinity;
+debugRays = [];
+let candidates = [null];
+if (aiMode === 'HORIZONTAL') {
+candidates.push(0, Math.PI);
+} else if (aiMode === 'VERTICAL') {
+candidates.push(Math.PI / 2, -Math.PI / 2);
+} else {
+const directions = ultraRays ? 360 : 64;
+for (let i = 0; i < directions; i++) {
+candidates.push((i / directions) * Math.PI * 2);
+}
+}
+for (let angle of candidates) {
+let simX = player.x;
+let simY = player.y;
+const vx = angle === null ? 0 : Math.cos(angle) * player.speed;
+const vy = angle === null ? 0 : Math.sin(angle) * player.speed;
+let minClearance = Infinity;
+for (let t = 1; t <= lookaheadFrames; t++) {
+simX += vx;
+simY += vy;
+const margin = player.size / 2 + 15;
+if (simX < margin || simX > canvas.width - margin || simY < margin || simY > canvas.height - margin) {
+minClearance -= 500;
+break;
+}
+for (let b of bullets) {
+if (b.orbiting || b.harmless) continue;
+const bx = b.x + b.vx * t;
+const by = b.y + b.vy * t;
+const safeDist = (player.size + b.size) / 2 + 8;
+const dist = Math.hypot(simX - bx, simY - by) - safeDist;
+if (dist < minClearance) {
+minClearance = dist;
+}
+}
+}
+const distFromCenter = Math.hypot(simX - canvas.width / 2, simY - canvas.height / 2);
+let healBonus = 0;
+if (angle === null && minClearance > 25 && player.hp < MAX_HP) {
+healBonus = 15;
+}
+const totalScore = minClearance - distFromCenter * 0.08 + healBonus;
+if (angle !== null) {
+debugRays.push({
+angle: angle,
+safe: minClearance > 0,
+score: totalScore,
+chosen: false
+});
+}
+if (totalScore > bestScore) {
+bestScore = totalScore;
+bestAngle = angle;
+}
+}
+for (let r of debugRays) {
+if (r.angle === bestAngle) r.chosen = true;
+}
+if (bestScore < -2 && jumpCooldown === 0) {
+jumpCooldown = 180;
+invulnerableTimer = 25;
+let jumpAngle;
+if (aiMode === 'HORIZONTAL') {
+jumpAngle = (player.x > canvas.width / 2) ? Math.PI : 0;
+} else if (aiMode === 'VERTICAL') {
+jumpAngle = (player.y > canvas.height / 2) ? -Math.PI / 2 : Math.PI / 2;
+} else {
+jumpAngle = bestAngle !== null ? bestAngle : Math.atan2(canvas.height / 2 - player.y, canvas.width / 2 - player.x);
+}
+player.x += Math.cos(jumpAngle) * 95;
+player.y += Math.sin(jumpAngle) * 95;
+return;
+}
+if (bestAngle !== null) {
+player.x += Math.cos(bestAngle) * player.speed;
+player.y += Math.sin(bestAngle) * player.speed;
+}
+}
+function update() {
+const now = Date.now();
+const dtSeconds = (now - lastFrameTime) / 1000;
+lastFrameTime = now;
+if (bannerAlertTimer > 0) {
+bannerAlertTimer--;
+if (bannerAlertTimer === 0) {
+waveBannerEl.classList.remove('alert');
+}
+}
+if (gameOver) return;
+if (jumpCooldown > 0) jumpCooldown--;
+if (invulnerableTimer > 0) invulnerableTimer--;
+const elapsedSeconds = (now - startTime) / 1000;
+score = Math.floor(elapsedSeconds);
+scoreEl.textContent = score;
+const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+const secs = String(Math.floor(elapsedSeconds % 60)).padStart(2, '0');
+timerTextEl.textContent = mins + ':' + secs;
+let bulletCount = 1;
+let speedMultiplier = 1.0;
+if (elapsedSeconds >= 360) {
+bulletCount = 6;
+speedMultiplier = 1.10 * 1.15 * 1.50;
+if (currentWave !== 4) {
+triggerWaveBanner(4, 'ONDATA 4 (INFERNO): Nemici 6X +50% Vel!');
+}
+} else if (elapsedSeconds >= 120) {
+bulletCount = 4;
+speedMultiplier = 1.10 * 1.15;
+if (currentWave !== 3) {
+triggerWaveBanner(3, 'ONDATA 3: Nemici 4X +26.5% Vel!');
+}
+} else if (elapsedSeconds >= 60) {
+bulletCount = 2;
+speedMultiplier = 1.10;
+if (currentWave !== 2) {
+triggerWaveBanner(2, 'ONDATA 2: Nemici 2X +10% Vel!');
+}
+}
+spawnTimer++;
+const spawnRate = Math.max(8, 28 - Math.floor(elapsedSeconds / 5));
+if (spawnTimer >= spawnRate) {
+for (let i = 0; i < bulletCount; i++) {
+spawnBullet(speedMultiplier, elapsedSeconds);
+}
+spawnTimer = 0;
+}
+const prevX = player.x;
+const prevY = player.y;
+if (aiMode !== 'OFF') {
+computeAutoDodge();
+} else {
+debugRays = [];
+let moveX = 0;
+let moveY = 0;
+if (touchJoystick.active) {
+const dx = touchJoystick.currX - touchJoystick.originX;
+const dy = touchJoystick.currY - touchJoystick.originY;
+const dist = Math.hypot(dx, dy);
+if (dist > 6) {
+const maxRadius = 45;
+const factor = Math.min(dist, maxRadius) / maxRadius;
+moveX = (dx / dist) * factor;
+moveY = (dy / dist) * factor;
+}
+}
+if (keys['w'] || keys['arrowup']) moveY -= 1;
+if (keys['s'] || keys['arrowdown']) moveY += 1;
+if (keys['a'] || keys['arrowleft']) moveX -= 1;
+if (keys['d'] || keys['arrowright']) moveX += 1;
+const len = Math.hypot(moveX, moveY);
+if (len > 1) {
+moveX /= len;
+moveY /= len;
+}
+player.x += moveX * player.speed;
+player.y += moveY * player.speed;
+}
+const half = player.size / 2;
+player.x = Math.max(half, Math.min(canvas.width - half, player.x));
+player.y = Math.max(half, Math.min(canvas.height - half, player.y));
+if (overclockSpeed) {
+trail.push({ x: player.x, y: player.y, size: player.size, alpha: 0.6 });
+if (trail.length > 12) trail.shift();
+for (let t of trail) t.alpha *= 0.85;
+}
+const movedDist = Math.hypot(player.x - prevX, player.y - prevY);
+if (movedDist < 0.01 && player.hp < MAX_HP) {
+isHealing = true;
+player.hp = Math.min(MAX_HP, player.hp + HEAL_PER_SECOND * dtSeconds);
+updateHpUI();
+} else {
+isHealing = false;
+}
+if (invulnerableTimer > 0) player.color = '#ffff00';
+else if (blackHoleActive) player.color = '#e040fb';
+else if (overclockSpeed) player.color = '#00e5ff';
+else if (isHealing) player.color = '#00e676';
+else player.color = '#00b0ff';
+const gravityRadius = 150;
+for (let i = bullets.length - 1; i >= 0; i--) {
+const b = bullets[i];
+if (blackHoleActive && !b.harmless) {
+const distToPlayer = Math.hypot(player.x - b.x, player.y - b.y);
+if (!b.orbiting && distToPlayer < gravityRadius) {
+b.orbiting = true;
+b.orbitAngle = Math.atan2(b.y - player.y, b.x - player.x);
+b.orbitRadius = Math.max(48, Math.min(95, distToPlayer));
+b.color = '#ea80fc';
+}
+}
+if (b.orbiting) {
+b.orbitAngle += 0.14;
+b.x = player.x + Math.cos(b.orbitAngle) * b.orbitRadius;
+b.y = player.y + Math.sin(b.orbitAngle) * b.orbitRadius;
+continue;
+}
+b.x += b.vx;
+b.y += b.vy;
+if (b.x < -150 || b.x > canvas.width + 150 || b.y < -150 || b.y > canvas.height + 150) {
+bullets.splice(i, 1);
+continue;
+}
+if (b.harmless) continue;
+const distX = Math.abs(player.x - b.x);
+const distY = Math.abs(player.y - b.y);
+if (distX < (player.size + b.size) / 2 && distY < (player.size + b.size) / 2) {
+if (invulnerableTimer === 0) {
+player.hp = Math.max(0, player.hp - 4);
+updateHpUI();
+bullets.splice(i, 1);
+invulnerableTimer = 25;
+if (player.hp <= 0) {
+gameOver = true;
+if (score > bestScore) {
+bestScore = score;
+bestEl.textContent = bestScore;
+}
+finalScoreEl.textContent = score;
+restartOverlay.style.display = 'flex';
+}
+}
+}
+}
+}
+function draw() {
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+// Griglia sfondo 1:1
+ctx.strokeStyle = '#282828';
+ctx.lineWidth = 1;
+for (let x = 0; x < canvas.width; x += 40) {
+ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+}
+for (let y = 0; y < canvas.height; y += 40) {
+ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+}
+// Aura Buco Nero
+if (blackHoleActive && !gameOver) {
+const grad = ctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, 150);
+grad.addColorStop(0, 'rgba(213, 0, 249, 0.35)');
+grad.addColorStop(1, 'rgba(213, 0, 249, 0)');
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.arc(player.x, player.y, 150, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = 'rgba(224, 64, 251, 0.5)';
+ctx.lineWidth = 1.5;
+ctx.setLineDash([5, 5]);
+ctx.beginPath();
+ctx.arc(player.x, player.y, 150, 0, Math.PI * 2);
+ctx.stroke();
+ctx.setLineDash([]);
+}
+// Scia Speed 2X
+if (overclockSpeed && !gameOver) {
+  for (let t of trail) {
+    ctx.fillStyle = `rgba(0, 229, 255, ${t.alpha})`;
+    ctx.fillRect(t.x - t.size / 2, t.y - t.size / 2, t.size, t.size);
+  }
+}
+// Linee AI Orizz/Vert
+if (!gameOver && (aiMode === 'HORIZONTAL' || aiMode === 'VERTICAL')) {
+ctx.strokeStyle = 'rgba(255, 171, 0, 0.25)';
+ctx.lineWidth = 2;
+ctx.setLineDash([6, 6]);
+ctx.beginPath();
+if (aiMode === 'HORIZONTAL') {
+ctx.moveTo(0, player.y);
+ctx.lineTo(canvas.width, player.y);
+} else {
+ctx.moveTo(player.x, 0);
+ctx.lineTo(player.x, canvas.height);
+}
+ctx.stroke();
+ctx.setLineDash([]);
+}
+// Debug Raggi & Hitbox
+if (debugMode && !gameOver) {
+ctx.setLineDash([4, 4]);
+ctx.lineWidth = 1;
+for (let b of bullets) {
+if (b.orbiting) continue;
+ctx.strokeStyle = 'rgba(255, 82, 82, 0.35)';
+ctx.beginPath();
+ctx.moveTo(b.x, b.y);
+ctx.lineTo(b.x + b.vx * 35, b.y + b.vy * 35);
+ctx.stroke();
+ctx.strokeStyle = '#ffffff';
+ctx.strokeRect(b.x - b.size / 2, b.y - b.size / 2, b.size, b.size);
+}
+ctx.setLineDash([]);
+for (let r of debugRays) {
+const rayLen = r.chosen ? 90 : 65;
+ctx.beginPath();
+ctx.moveTo(player.x, player.y);
+ctx.lineTo(player.x + Math.cos(r.angle) * rayLen, player.y + Math.sin(r.angle) * rayLen);
+if (r.chosen) {
+ctx.strokeStyle = '#00e5ff';
+ctx.lineWidth = 3;
+} else if (r.safe) {
+ctx.strokeStyle = ultraRays ? 'rgba(0, 230, 118, 0.15)' : 'rgba(0, 230, 118, 0.45)';
+ctx.lineWidth = 1;
+} else {
+ctx.strokeStyle = ultraRays ? 'rgba(255, 23, 68, 0.15)' : 'rgba(255, 23, 68, 0.45)';
+ctx.lineWidth = 1;
+}
+ctx.stroke();
+}
+}
+// Giocatore (Quadrato perfetto)
+ctx.fillStyle = player.color;
+ctx.fillRect(player.x - player.size / 2, player.y - player.size / 2, player.size, player.size);
+if (debugMode) {
+ctx.strokeStyle = '#00e5ff';
+ctx.lineWidth = 1.5;
+ctx.strokeRect(player.x - player.size / 2, player.y - player.size / 2, player.size, player.size);
+}
+// Barra Vita sul Player
+const barW = 36;
+const barH = 5;
+const barX = player.x - barW / 2;
+const barY = player.y - player.size / 2 - 12;
+ctx.fillStyle = '#333';
+ctx.fillRect(barX, barY, barW, barH);
+ctx.fillStyle = player.hp > 6 ? '#00e676' : (player.hp > 3 ? '#ffea00' : '#ff5252');
+ctx.fillRect(barX, barY, barW * (player.hp / MAX_HP), barH);
+// Proiettili (Quadrati perfetti)
+for (let b of bullets) {
+ctx.fillStyle = b.color;
+ctx.fillRect(b.x - b.size / 2, b.y - b.size / 2, b.size, b.size);
+}
+// Joystick Virtuale (Cerchio perfetto)
+if (touchJoystick.active && !gameOver) {
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.arc(touchJoystick.originX, touchJoystick.originY, 45, 0, Math.PI * 2);
+ctx.stroke();
+const dx = touchJoystick.currX - touchJoystick.originX;
+const dy = touchJoystick.currY - touchJoystick.originY;
+const dist = Math.hypot(dx, dy);
+const clampDist = Math.min(dist, 45);
+const angle = Math.atan2(dy, dx);
+const knobX = touchJoystick.originX + Math.cos(angle) * clampDist;
+const knobY = touchJoystick.originY + Math.sin(angle) * clampDist;
+ctx.fillStyle = 'rgba(0, 176, 255, 0.6)';
+ctx.beginPath();
+ctx.arc(knobX, knobY, 18, 0, Math.PI * 2);
+ctx.fill();
+}
+// Pannello Telemetria Debug
+if (debugMode && !gameOver) {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+  ctx.fillRect(10, 10, 215, 112);
+  ctx.fillStyle = '#00e5ff';
+  ctx.font = '12px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('Pos: (' + Math.round(player.x) + ', ' + Math.round(player.y) + ')', 18, 28);
+  ctx.fillText('Hitbox: ' + player.size + 'x' + player.size + ' px', 18, 45);
+  ctx.fillText('Speed: ' + player.speed + 'x', 18, 62);
+  ctx.fillText('Raggi AI: ' + (ultraRays ? 360 : 64), 18, 79);
+  ctx.fillText('Proiettili: ' + bullets.length, 18, 96);
+  ctx.fillText('Salto CD: ' + (jumpCooldown / 60).toFixed(1) + 's', 18, 113);
+}
+}
+function gameLoop() {
+update();
+draw();
+requestAnimationFrame(gameLoop);
+}
+triggerWaveBanner(1, 'ONDATA 1: INIZIATA');
+gameLoop();
+</script>
+</body>
+</html>
